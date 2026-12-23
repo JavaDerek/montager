@@ -120,6 +120,8 @@ no network. Clicking a tile shows its source photo and date. It uses OpenSeadrag
   those folders to remove them.
 - Face embeddings count as biometric data under laws such as the GDPR and Illinois' BIPA. Use montager
   on photos of people who are happy for you to, and don't share your `data_dir`.
+- An AI assistant driving montager is a separate matter: anything it opens is sent to its provider.
+  See the appendix on running it with an AI assistant.
 
 ## Tests
 
@@ -177,3 +179,48 @@ montager starts from downloads you make in the normal web interface. This is wha
 5. Shared albums download the same way. Put them under `sources:`.
 6. Scanned scrapbook pages tend to sit in a child's face group rather than a parent's, because small
    faces on a busy page are rarely grouped. Download the groups they are in and use `prep.pages`.
+
+## Appendix: running it with an AI assistant
+
+Much of the work is slow and mechanical: batch downloads, a long face scan, reports to read and
+settings to compare. An AI assistant that can run commands on your computer can do that part while you
+make the decisions. Claude Code and the Claude desktop app are examples; any assistant that can use a
+terminal should work, and one that can also drive your browser can do the downloads in the appendix
+above.
+
+**What the assistant sees leaves your machine.** montager still uploads nothing, but a cloud assistant
+sends its provider whatever it opens:
+
+- Text reports (`prep_report.txt`, the `verify` report) hold counts and file names, not pictures.
+- If it opens a contact sheet, a preview or a photo, that image is sent.
+- If it drives your browser, it works from screenshots of your photo library.
+
+Decide which of these you accept and say so in the prompt. The sample below keeps images to yourself.
+
+```
+I want to make a photomosaic with montager. Read README.md in this folder first.
+
+Target: <a photo of whom, and its path, or "help me find one with montager targets">
+Tiles: photos of <person A> and <person B>, in <folders, or zips I have already downloaded>
+Print: <36x24 in, landscape>
+Data folder: <a path on a disk with plenty of room>
+
+Steps:
+1. Install montager, run scripts/get_models.sh, copy config.example.yaml to config.yaml and fill it in.
+2. Run `montager ingest` and tell me whether the counts match.
+3. Run `montager prep --refs-only`, then stop. I will check the reference sheets myself.
+4. When I confirm, run `montager prep`, summarise work/prep_report.txt and tell me which sheets to
+   look at. Add what I ask you to exclude to prep.exclude and rerun.
+5. Run `montager preview` at tints 0, 0.15 and 0.25, and tell me where the files are.
+6. When I have chosen settings, run render, viewer and verify, and tell me what verify reports.
+
+Rules:
+- Never modify, move or delete my original photos.
+- Do not open any image yourself. Read only the text reports, and give me paths to look at.
+- Stop and ask whenever a step needs my judgement.
+- Do not upload anything, and do not commit config.yaml or anything under the data folder.
+```
+
+To let the assistant judge the sheets and previews as well, or do the Google Photos downloads, remove
+the "Do not open any image" rule and add those steps. That is quicker, but it means those images go to
+the assistant's provider.

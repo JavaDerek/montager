@@ -1,0 +1,150 @@
+# montager
+
+Recreate one photo as a print-ready photomosaic built from thousands of photos of the people you choose.
+For example: a photo of your children, made from every photo of you and your partner.
+
+- **People, not just pixels.** Local face recognition picks out each chosen person's photos and crops
+  every tile around their faces, so up close the tiles read as people.
+- **Scanned albums count.** A scanned scrapbook page holding ten prints becomes ten tiles, one per
+  recognised face.
+- **Each photo once.** A global assignment uses each photo at most once. With too few photos, repeats
+  are kept a set distance apart.
+- **The faces in the target are protected.** Matching is weighted towards the faces in the target
+  photo. A light tint and colour shift keep them recognisable without washing the tiles out.
+- **Print and screen.** It makes a 300 dpi sRGB TIFF and JPEG, an actual-size test-print crop and a
+  manifest of every tile. An offline deep-zoom viewer shows each tile's source photo when you click it.
+- **Private by design.** Everything, including face recognition, runs on your machine. Nothing is
+  uploaded.
+
+```
+montager ingest     # unzip downloads, fingerprint files, check counts
+montager prep       # decode, dedupe, recognise faces, crop tiles, contact sheets
+montager targets    # optional: rank photos that show all target_people, to pick a target
+montager preview    # low-res mosaics at several tints, with a face close-up
+montager render     # 300 dpi TIFF + JPEG, test-print crop, manifest
+montager viewer     # offline deep-zoom viewer
+montager verify     # check the outputs and report
+```
+
+Each stage caches its work under `data/work/` and is safe to rerun. Changing a setting and re-rendering
+takes seconds to minutes; the expensive face scan runs once.
+
+## Install
+
+Needs Python 3.10+ and libvips (`brew install vips` or `apt install libvips`).
+
+```
+pip install -e .            # or: uv pip install -e .
+scripts/get_models.sh       # downloads the two face models into models/ and checks their hashes
+cp config.example.yaml config.yaml
+```
+
+Then run `montager -c config.yaml <command>`, or `python -m montager.cli -c config.yaml <command>`.
+
+## Inputs
+
+montager reads folders of photos; it does not connect to any photo service. Under `data_dir`:
+
+| Folder | What goes in it |
+|---|---|
+| `raw/<key>/` | One folder per person in `people:`. It should be **mostly that person's photos**: prep learns each face from the photos only that person's folder holds. Any photo service's face grouping, or your own sorting, will do. |
+| `raw/<key>/` for `sources:` | Optional extra folders, such as a shared album. Who is in each photo is decided by face recognition alone. |
+| `zips/<key>/*.zip` | Optional. `ingest` unzips these into `raw/<key>/`. It never modifies them, and it keeps the original file times. |
+| `manual/` | Optional. Anything you want considered whatever the face check says, such as scanned prints. |
+| `raw/target/` | The photo to recreate (`target:` in the config). |
+
+Originals are never modified; all work happens on copies.
+
+`ingest` fingerprints every file by content, so the same photo in two folders is one photo labelled
+with both people. If you give `album_count`, it reports a short download.
+
+**Scanned album pages.** If your scans are whole album pages, with several prints on each, list a
+file-name pattern under `prep.pages`. Those files are scanned at full resolution, and every
+recognised face (or a couple standing together) becomes its own tile.
+
+## Workflow
+
+1. **Reference faces.** Run `montager prep --refs-only`, then look at `work/refs/refs_<key>.jpg`. Each
+   sheet shows the face prep thinks belongs to that person. If they are right, create
+   `work/refs/confirmed.json` (for example `echo '{"ok": true}' > data/work/refs/confirmed.json`).
+2. **Tiles.** Run `montager prep`. Check `work/prep_report.txt` (counts by person and decade, and
+   reasons for rejection), `work/sheets/accepted.jpg` and `work/sheets/rejects.jpg`. Wrong people,
+   ID documents and similar go under `prep.exclude`; rerunning is cheap.
+3. **Target.** Use your own photo, or list the people in it under `target_people` (each with a folder
+   of their photos under `sources:`) and run `montager targets`. It ranks photos showing all of them
+   by face size, sharpness, contrast and background clutter, and writes `work/targets/shortlist.jpg`.
+4. **Look.** `montager preview` renders the whole mosaic plus a close-up of the faces at several tints
+   (`--tints 0,0.15,0.25`, `--shift 0.5`, `--grid 48x32` to compare a coarser grid). Pick settings
+   and put them in the config.
+5. **Print.** `montager render`, then `montager viewer` and `montager verify`. Print
+   `out/print/test_print_6x6in.jpg` at actual size first, to judge how legible the tiles are.
+
+## How matching works
+
+- Each tile and each grid cell gets a signature: the average colour of a 4×4 grid in CIELAB, plus an
+  8×8 brightness pattern for shape.
+- The cost of a tile in a cell is the colour distance plus a weighted shape term. Cells over the target's
+  faces count `face_region` times more, and photos with several of the people get a small bonus.
+- `scipy.optimize.linear_sum_assignment` solves the whole grid at once. When there are fewer photos
+  than cells, each photo can be used a limited number of times at an extra cost, and a repair pass
+  swaps tiles until every repeat is at least `min_repeat_distance` cells apart. Pins are honoured.
+- Rendering moves each tile's average colour part of the way towards its cell (`color_shift`), then
+  blends a little of the target over it (`tint`, at most 40%).
+
+## Tuning the look
+
+- `tint` (0 to 0.40): higher makes the faces easier to read, but the tiles look more washed out.
+- `color_shift` (0 to 1): keeps each tile's detail while matching its overall colour. It usually lets
+  you use less tint.
+- `tone_match`: affects matching only. It stretches the target's brightness to the range your tiles
+  cover.
+- `grid` / `reuse`: with fewer good photos than cells, compare a coarser grid (`preview --grid`)
+  against limited reuse.
+- `weights.face_region`: raise it if the faces in the target are not coming through.
+
+## Viewer
+
+`montager viewer` builds `out/viewer/`. Open `index.html` straight from disk; it needs no server and
+no network. Clicking a tile shows its source photo and date. It uses OpenSeadragon 5.0.1, vendored in
+`vendor/openseadragon/` under its BSD licence.
+
+## Privacy
+
+- Nothing is uploaded. Photos, face data, caches and outputs live under `data_dir`, and git ignores
+  them, along with your `config.yaml` (which holds names and exclusions).
+- Face embeddings are stored only in `work/prep/`; delete that folder to remove them.
+
+## Tests
+
+`pip install -e .[test] && pytest` covers cropping, deduplication, album-page face grouping, assignment
+(uniqueness, repeat distance, pins) and features. Face recognition and rendering are checked with the
+contact sheets and `montager verify`.
+
+## Credits and licences
+
+- Face detection: [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (MIT).
+- Face recognition: [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) (Apache-2.0).
+  Both come from OpenCV Zoo, are run with OpenCV, and are downloaded by `scripts/get_models.sh`, not
+  bundled.
+- Deep zoom: [OpenSeadragon](https://openseadragon.github.io/) (BSD-3-Clause), vendored.
+- montager itself: MIT, see `LICENSE`.
+
+## Appendix: collecting photos from Google Photos
+
+Google's Library API can no longer read an existing library, and the Picker API has no people search, so
+montager starts from downloads you make in the normal web interface. This is what worked:
+
+1. **Create album → Select people & pets**, then choose one person. This makes an auto-updating album
+   of everything Google has grouped as that person. Wait until its item count stops growing (backfill
+   can take a few minutes), and note the count as `album_count`.
+2. Point your browser's download folder at `data/zips/` (or a symlink to it) so big zips never fill a
+   small disk.
+3. Download in batches of a few hundred: tick the first item, scroll, **shift-click** the last, check
+   the "N selected" count and press **Shift+D**. "Download all" on a large album can sit on
+   "Preparing…" indefinitely. Leave long videos unselected; they are useless as tiles. Record how many
+   you left out as `skipped`.
+4. File each finished zip under `zips/<key>/`. `scripts/file_zip.sh data/zips A batch01 412` waits for
+   the next finished download, tests it, checks it holds 412 files and moves it into place.
+5. Shared albums download the same way. Put them under `sources:`.
+6. Scanned scrapbook pages tend to sit in a child's face group rather than a parent's, because small
+   faces on a busy page are rarely grouped. Download the groups they are in and use `prep.pages`.

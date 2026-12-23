@@ -1,0 +1,63 @@
+# montager config: one file drives every stage. Copy to config.yaml (git-ignored) and edit.
+# Paths below are relative to data_dir.
+data_dir: data            # where photos, caches and outputs live; point it at a big disk (a symlink is fine)
+target: raw/target/target.jpg   # the photo to recreate
+
+people:                   # whose photos become tiles; key = folder name under raw/ (and zips/)
+  A:
+    label: Alex
+    album_count: 1200     # optional: how many items the source album holds, so ingest can spot short downloads
+    skipped: 40           # optional: items deliberately left out (e.g. long videos)
+  B:
+    label: Sam
+    album_count: 900
+
+sources:                  # optional extra folders (e.g. a shared album); who is in each photo is
+  W:                      # decided by face recognition alone
+    label: Shared album
+  # Folders of the people in the target photo, used only by `montager targets` to find candidates:
+  # K1:
+  #   label: Child 1 (face-labelled photos)
+  # K2:
+  #   label: Child 2 (face-labelled photos)
+
+target_people: []         # e.g. [K1, K2]: `montager targets` lists photos that show all of them
+
+grid:
+  cols: 60                # 36x24 in landscape -> 60 x 40 tiles of 0.6 in
+  rows: 40
+  tile_px: 180            # tile size at print resolution (0.6 in at 300 dpi)
+  sub: 4                  # 4x4 sub-tile colour/structure signature per tile
+
+print:
+  width_in: 36
+  height_in: 24
+  dpi: 300
+  bleed_in: 0             # set from your print lab's spec
+
+tint: 0.15                # 0 to 0.40: blend of the target over the tiles (more = target easier to see)
+color_shift: 0.5          # 0 to 1: nudge each tile's average colour toward its cell (gentler than tint)
+tone_match: true          # analysis only: stretch the target's brightness to the range the tiles cover
+
+reuse:
+  max_uses: 1             # 1 = each photo at most once (raised automatically only as far as the grid needs)
+  min_repeat_distance: 8  # tiles between two uses of one photo
+
+weights:
+  face_region: 3.0        # extra weight for matching inside the target's faces
+  both_bonus: 0.03        # prefer photos with several of the people when matches are close
+  structure: 0.5          # weight of shape/edges against colour
+
+prep:
+  min_face_px: 42         # smallest face height (px) inside a tile that still reads as a face
+  blur_thresh: 35         # face sharpness below this is rejected
+  dedupe_hamming: 10      # perceptual-hash distance treated as the same photo
+  match_thresh: 0.40      # face-recognition cosine similarity needed to count as a person
+  margin: 0.55            # crop margin around faces, as a fraction of face height
+  pages: []               # file-name parts marking scanned album pages (many prints per scan),
+                          # e.g. ["Album Scan"]: each recognised face on a page becomes its own tile
+  exclude: []             # never use these: sha256 prefixes of photos, file-name parts,
+                          # or "<page sha16>#<n>" for one crop from an album page
+
+pins: []                  # force a photo into a cell: - {file: raw/A/IMG_1234.jpg, col: 3, row: 10}
+target_faces: []          # [[x0,y0,x1,y1], ...] as fractions of the target; empty = auto-detect

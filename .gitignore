@@ -1,0 +1,40 @@
+# never commit photos, face data or outputs
+data
+data/
+raw/
+work/
+out/
+manual/
+zips/
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.png
+*.PNG
+*.heic
+*.HEIC
+*.tif
+*.tiff
+*.mp4
+*.mov
+*.MOV
+*.zip
+*.npy
+*.npz
+*.pkl
+*.parquet
+*.sqlite
+*.db
+*.dzi
+*_files/
+.venv/
+__pycache__/
+*.egg-info/
+config.local.yaml
+models/
+# your own config (names, exclusions) stays local; config.example.yaml is the template
+config.yaml
+# the viewer's own button images are part of the vendored library
+!vendor/openseadragon/images/
+!vendor/openseadragon/images/*.png

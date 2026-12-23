@@ -1,7 +1,10 @@
 # montager
 
-Recreate one photo as a print-ready photomosaic built from thousands of photos of the people you choose.
-For example: a photo of your children, made from every photo of you and your partner.
+Turn your family's photo folders and old scanned albums into a print-ready mosaic where every tile is a
+portrait of the people you chose, recognised on your own machine and never uploaded.
+
+For example: a photo of your children, rebuilt from every photo of you and your partner, including the
+prints in the albums from before phones.
 
 - **People, not just pixels.** Local face recognition picks out each chosen person's photos and crops
   every tile around their faces, so up close the tiles read as people.
@@ -85,9 +88,10 @@ recognised face (or a couple standing together) becomes its own tile.
   8×8 brightness pattern for shape.
 - The cost of a tile in a cell is the colour distance plus a weighted shape term. Cells over the target's
   faces count `face_region` times more, and photos with several of the people get a small bonus.
-- `scipy.optimize.linear_sum_assignment` solves the whole grid at once. When there are fewer photos
-  than cells, each photo can be used a limited number of times at an extra cost, and a repair pass
-  swaps tiles until every repeat is at least `min_repeat_distance` cells apart. Pins are honoured.
+- `scipy.optimize.linear_sum_assignment` solves the whole grid at once, which is exact when every photo
+  is used at most once. With fewer photos than cells, each photo gets extra copies whose cost rises
+  with each reuse. A heuristic repair pass then swaps tiles until every repeat is at least
+  `min_repeat_distance` cells apart. Pins are honoured.
 - Rendering moves each tile's average colour part of the way towards its cell (`color_shift`), then
   blends a little of the target over it (`tint`, at most 40%).
 
@@ -112,13 +116,38 @@ no network. Clicking a tile shows its source photo and date. It uses OpenSeadrag
 
 - Nothing is uploaded. Photos, face data, caches and outputs live under `data_dir`, and git ignores
   them, along with your `config.yaml` (which holds names and exclusions).
-- Face embeddings are stored only in `work/prep/`; delete that folder to remove them.
+- Face embeddings are stored only in `work/prep/` (plus reference faces in `work/refs/`). Delete
+  those folders to remove them.
+- Face embeddings count as biometric data under laws such as the GDPR and Illinois' BIPA. Use montager
+  on photos of people who are happy for you to, and don't share your `data_dir`.
 
 ## Tests
 
 `pip install -e .[test] && pytest` covers cropping, deduplication, album-page face grouping, assignment
 (uniqueness, repeat distance, pins) and features. Face recognition and rendering are checked with the
 contact sheets and `montager verify`.
+
+## How it compares
+
+Most of the matching ideas here are well established. The newer part is the people-focused pipeline
+around them:
+
+- **Already established, and credited:**
+  - optimal assignment with a linear-sum solver, as in [phomo](https://github.com/loiccoyle/phomo);
+  - allowing repeats by duplicating candidates at a rising cost, proposed in
+    [danielballan/photomosaic#16](https://github.com/danielballan/photomosaic/issues/16);
+  - a minimum distance between repeated tiles, as in AndreaMosaic, Metapixel and Foto-Mosaik-Edda;
+  - blending the target over the tiles, as in Metapixel and others;
+  - deep-zoom viewers with click-to-source, offered by several tools.
+- **Less common:**
+  - choosing tiles by recognising specific people locally, learned from one folder per person and
+    confirmed on a contact sheet, with no photo-service account;
+  - tagging tiles by who is in them;
+  - cutting one tile per recognised face (or couple) from scanned album pages;
+  - ranking candidate target photos;
+  - checking the print output, with an actual-size test crop and a `verify` report.
+
+montager contains no code from other mosaic projects.
 
 ## Credits and licences
 

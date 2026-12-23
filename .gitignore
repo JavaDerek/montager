@@ -38,3 +38,5 @@ config.yaml
 # the viewer's own button images are part of the vendored library
 !vendor/openseadragon/images/
 !vendor/openseadragon/images/*.png
+# the README's sample image is a cartoon made by scripts/make_sample.py, not a photo
+!docs/sample.jpg

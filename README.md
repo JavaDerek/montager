@@ -6,6 +6,12 @@ portrait of the people you chose, recognised on your own machine and never uploa
 For example: a photo of your children, rebuilt from every photo of you and your partner, including the
 prints in the albums from before phones.
 
+![A cartoon picture of two children rebuilt from 1,536 cartoon portraits of their parents, with a close-up showing individual tiles](docs/sample.jpg)
+
+*A made-up example: the tiles here are cartoon drawings, not photos, laid out and rendered by montager
+itself (`scripts/make_sample.py`). With real photos, each tile is a snapshot of one of the people you
+chose.*
+
 - **People, not just pixels.** Local face recognition picks out each chosen person's photos and crops
   every tile around their faces, so up close the tiles read as people.
 - **Scanned albums count.** A scanned scrapbook page holding ten prints becomes ten tiles, one per

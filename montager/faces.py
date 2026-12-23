@@ -15,7 +15,7 @@ class FaceEngine:
         rec = model_dir / "face_recognition_sface_2021dec.onnx"
         for m in (det, rec):
             if not m.exists():
-                raise FileNotFoundError(f"missing model {m}; see README 'Face models'")
+                raise FileNotFoundError(f"missing model {m}; run scripts/get_models.sh (see README 'Install')")
         self.det = cv2.FaceDetectorYN.create(str(det), "", (320, 320), 0.8, 0.3, 5000)
         self.rec = cv2.FaceRecognizerSF.create(str(rec), "")
         self.det_size = det_size

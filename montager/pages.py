@@ -18,6 +18,7 @@ import imagehash
 import numpy as np
 from PIL import Image
 
+from .config import default_workers
 from .imageio import load_rgb
 
 PAGE_DET_SIZE = 3200
@@ -72,7 +73,8 @@ def _scan_one(args):
     return sha, {"w": w, "h": h, "faces": [{"box": f["box"], "score": f["score"]} for f in faces]}, embs
 
 
-def scan(cfg, src: dict, workers: int = 16) -> tuple[dict, dict]:
+def scan(cfg, src: dict, workers: int | None = None) -> tuple[dict, dict]:
+    workers = workers or default_workers()
     d = cfg.work / "prep"
     d.mkdir(parents=True, exist_ok=True)
     meta_p, emb_p = d / "pages.jsonl", d / "pages_emb.npz"
@@ -84,7 +86,7 @@ def scan(cfg, src: dict, workers: int = 16) -> tuple[dict, dict]:
     embs = dict(np.load(emb_p)) if emb_p.exists() else {}
     todo = [(s, str(cfg.data_dir / v["path"]), str(cfg.root / "models")) for s, v in src.items() if s not in meta]
     if todo:
-        print(f"pages: scanning {len(todo)} album pages at full resolution ({len(meta)} cached)")
+        print(f"pages: scanning {len(todo)} album pages at full resolution ({len(meta)} cached), {workers} workers")
         with open(meta_p, "a") as fh, ProcessPoolExecutor(workers) as ex:
             for i, (sha, m, e) in enumerate(ex.map(_scan_one, todo, chunksize=2)):
                 meta[sha] = m
@@ -155,9 +157,10 @@ def plan(cfg, s: str, m: dict, E, R, keys, thresh: float):
     return plans, rejects
 
 
-def tiles(cfg, src: dict, refs: dict, thresh: float, workers: int = 16):
+def tiles(cfg, src: dict, refs: dict, thresh: float, workers: int | None = None):
     """Crop tiles from album pages, pages in parallel. Returns (rows, rejects); rows match
     prep's tile rows (sha = '<page sha>#<n>') plus a 'phash' for dedupe."""
+    workers = workers or default_workers()
     meta, embs = scan(cfg, src, workers)
     keys = sorted(refs)
     R = np.stack([refs[k] for k in keys])

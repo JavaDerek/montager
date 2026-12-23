@@ -15,10 +15,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-c", "--config", default="config.yaml")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("ingest", help="unzip album downloads and label files by content hash")
+    workers_help = "parallel processes for the face scan (default: from CPU count and memory, at most 16)"
     p = sub.add_parser("targets", help="find and rank photos showing all target people")
     p.add_argument("--top", type=int, default=24)
+    p.add_argument("--workers", type=int, help=workers_help)
     p = sub.add_parser("prep", help="decode, dedupe, detect faces, crop and score tiles")
     p.add_argument("--refs-only", action="store_true", help="stop after writing reference-face sheets")
+    p.add_argument("--workers", type=int, help=workers_help)
     p = sub.add_parser("preview", help="low-res mosaics at several tints")
     p.add_argument("--tints", default="0,0.15,0.25")
     p.add_argument("--small", action="store_true", help="tiny grid smoke test")
@@ -35,10 +38,10 @@ def main(argv: list[str] | None = None) -> int:
         ingest.run(cfg)
     elif a.cmd == "targets":
         from . import targets
-        targets.run(cfg, cfg.target_people, top=a.top)
+        targets.run(cfg, cfg.target_people, top=a.top, workers=a.workers)
     elif a.cmd == "prep":
         from . import prep
-        prep.run(cfg, refs_only=a.refs_only)
+        prep.run(cfg, refs_only=a.refs_only, workers=a.workers)
     elif a.cmd == "preview":
         from . import build
         grid = tuple(int(x) for x in a.grid.lower().split("x")) if a.grid else None

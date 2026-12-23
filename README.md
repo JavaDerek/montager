@@ -50,6 +50,37 @@ cp config.example.yaml config.yaml
 
 Then run `montager -c config.yaml <command>`, or `python -m montager.cli -c config.yaml <command>`.
 
+## What it needs
+
+- **No GPU.** Face recognition runs on the processor, through OpenCV. A graphics card is neither
+  needed nor used.
+- **Memory.** The face scan runs several worker processes at once, and each can peak above 1 GB on
+  large scans. By default `prep` and `targets` start one worker per CPU, keeping one free, with no
+  more than one per 2 GB of memory and at most 16. `--workers N` overrides that; lower it if the
+  machine runs short of memory. Everything after the scan runs in one process and stayed under 1 GB
+  in the run below.
+- **Disk.** Room for your photos twice over if you start from zips (`ingest` unzips them and keeps the
+  zips), plus about 1 GB for caches, the print files and the viewer.
+- **Time.** The face scan and the viewer are the slow steps, and each runs once. Trying new settings
+  with `preview` or `render` takes seconds.
+
+montager has been run on one machine so far, so there is no tested minimum. That run was on a 24-core
+desktop (Intel Core i9-14900KF, 64 GB of memory, NVMe disk, Ubuntu) that was busy with other work,
+using 8 workers. The library was 3,664 photos, 559 of them scanned album pages, and the result was a
+60×40 mosaic for a 36×24 in print.
+
+| Step | Time | Peak memory |
+|---|---|---|
+| `prep`: face scan | 5 min | 10 GB |
+| `prep`: album pages and tile cropping | 10 min | 11 GB |
+| `preview` (three tints) | 8 s | 0.4 GB |
+| `render` | 10 s | 0.8 GB |
+| `viewer` | 12 min | 0.9 GB |
+| `verify` | under 1 s | under 0.1 GB |
+
+A machine with fewer cores or less memory runs fewer workers, so its scan takes longer and uses less
+memory.
+
 ## Inputs
 
 montager reads folders of photos; it does not connect to any photo service. Under `data_dir`:

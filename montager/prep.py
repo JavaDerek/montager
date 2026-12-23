@@ -22,7 +22,7 @@ import imagehash
 import numpy as np
 from PIL import Image
 
-from .config import Config
+from .config import Config, default_workers
 from .imageio import load_rgb, taken_at
 from .sheets import contact_sheet
 
@@ -126,7 +126,8 @@ def _sources(cfg: Config, all_folders: bool = True) -> dict[str, dict]:
     return {s: v for s, v in src.items() if not any(s.startswith(e) or e in v["path"] for e in ex)}
 
 
-def scan(cfg: Config, src: dict, workers: int = 12) -> tuple[dict, dict]:
+def scan(cfg: Config, src: dict, workers: int | None = None) -> tuple[dict, dict]:
+    workers = workers or default_workers()
     d = cfg.work / "prep"
     d.mkdir(parents=True, exist_ok=True)
     meta_p, emb_p = d / "scan.jsonl", d / "emb.npz"
@@ -138,7 +139,7 @@ def scan(cfg: Config, src: dict, workers: int = 12) -> tuple[dict, dict]:
     embs = dict(np.load(emb_p)) if emb_p.exists() else {}
     todo = [(s, str(cfg.data_dir / v["path"]), str(cfg.root / "models")) for s, v in src.items() if s not in meta]
     if todo:
-        print(f"scan: {len(todo)} new images ({len(meta)} cached)")
+        print(f"scan: {len(todo)} new images ({len(meta)} cached), {workers} workers")
         with open(meta_p, "a") as fh, ProcessPoolExecutor(workers) as ex:
             for i, (sha, m, e) in enumerate(ex.map(_scan_one, todo, chunksize=4)):
                 meta[sha] = m
@@ -194,7 +195,8 @@ def _face_crop(cfg, rel, box, pad=0.35):
 
 # ---------- assign, dedupe, crop ----------
 
-def run(cfg: Config, refs_only: bool = False, workers: int = 12) -> None:
+def run(cfg: Config, refs_only: bool = False, workers: int | None = None) -> None:
+    workers = workers or default_workers()
     from . import pages
     src = _sources(cfg)
     page_src = {s: v for s, v in src.items() if pages.is_page(cfg, v["path"])}
@@ -303,7 +305,7 @@ def run(cfg: Config, refs_only: bool = False, workers: int = 12) -> None:
 
     # album pages: one tile per recognised face (or couple), deduped among themselves
     if page_src:
-        prow, prej = pages.tiles(cfg, page_src, refs, max(SFACE_MATCH, cfg.prep.match_thresh))
+        prow, prej = pages.tiles(cfg, page_src, refs, max(SFACE_MATCH, cfg.prep.match_thresh), workers)
         rejects += prej
         for g in phash_groups([r["phash"] for r in prow], cfg.prep.dedupe_hamming):
             best = max(g, key=lambda i: prow[i]["face_sharp"])

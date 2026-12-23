@@ -72,9 +72,9 @@ def rank(rows: list[dict]) -> list[dict]:
     return sorted(rows, key=lambda x: -x["score"])
 
 
-def run(cfg: Config, keys: list[str], top: int = 24) -> list[dict]:
+def run(cfg: Config, keys: list[str], top: int = 24, workers: int | None = None) -> list[dict]:
     src = _sources(cfg, all_folders=True)
-    meta, embs = scan(cfg, src)
+    meta, embs = scan(cfg, src, workers)
     refs = {k: _refs(src, meta, embs, k) for k in keys}
     for k, (_, n) in refs.items():
         print(f"target ref {k}: {n} single-face reference photos")

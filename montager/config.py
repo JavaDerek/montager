@@ -1,10 +1,26 @@
 """Load and validate the single YAML config that drives every stage."""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+
+
+def default_workers() -> int:
+    """Parallel processes for the face scan: one per CPU this process may use, keeping one free;
+    no more than one per 2 GB of memory (a worker can peak above 1 GB on large scans); at most 16."""
+    try:
+        n = len(os.sched_getaffinity(0))
+    except AttributeError:  # macOS, Windows
+        n = os.cpu_count() or 1
+    n = min(16, n - 1)
+    try:
+        n = min(n, os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2**31)
+    except (AttributeError, ValueError, OSError):  # memory size not available (Windows)
+        pass
+    return max(1, n)
 
 
 @dataclass
